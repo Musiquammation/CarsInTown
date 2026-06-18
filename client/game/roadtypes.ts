@@ -214,6 +214,48 @@ export function drawRoad(
 	{
 		ctx.fillStyle = "#fff";
 		ctx.fillRect(0, 0, 1, 1);
+		
+		ctx.fillStyle = "black";
+
+		// Right
+		if (road & (1 << 4)) {
+			ctx.beginPath();
+			ctx.moveTo(0.6, 0.4); 
+			ctx.lineTo(0.9, 0.5); 
+			ctx.lineTo(0.6, 0.6); 
+			ctx.lineTo(0.6, 0.4); 
+			ctx.fill();
+		}
+
+		// Up
+		if (road & (1 << 5)) {
+			ctx.beginPath();
+			ctx.moveTo(0.4, 0.4); 
+			ctx.lineTo(0.5, 0.1); 
+			ctx.lineTo(0.6, 0.4); 
+			ctx.lineTo(0.4, 0.4); 
+			ctx.fill();
+		}
+
+		// Left
+		if (road & (1 << 6)) {
+			ctx.beginPath();
+			ctx.moveTo(0.4, 0.6); 
+			ctx.lineTo(0.1, 0.5); 
+			ctx.lineTo(0.4, 0.4); 
+			ctx.lineTo(0.4, 0.6); 
+			ctx.fill();
+		}
+
+		// Down
+		if (road & (1 << 7)) {
+			ctx.beginPath();
+			ctx.moveTo(0.6, 0.6); 
+			ctx.lineTo(0.5, 0.9); 
+			ctx.lineTo(0.4, 0.6); 
+			ctx.lineTo(0.6, 0.6); 
+			ctx.fill();
+		}
 		return;
 	}
 

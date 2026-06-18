@@ -40,7 +40,7 @@ export class LevelsState extends GameState {
 
 	exit() {
 		if (window.DEBUG) {
-			return LEVELS[0];
+			return LEVELS[1];
 			
 		} else {
 			const v = prompt(`Level? [1 to ${LEVELS.length-1}]`);
@@ -87,9 +87,9 @@ const LEVELS: MapConstructor[] = [
 				label: "r+",
 				x: 6, y: 10,
 				spawnCount: 50000,
-				spawnDelay: 60,
+				spawnDelay: 15,
 				color: CarColor.RED,
-				targets: ["r+"]
+				targets: ["r-"]
 			},
 
 			{

@@ -146,3 +146,16 @@ export function getCellDist(direction: Direction, x: number, y: number) {
 
 	return realMove;
 }
+
+export function getAbsoluteToRelativeDirection(origin: Direction, target: Direction) {
+	const d = (target - origin + 4) % 4;
+
+	switch (d) {
+		case 0: return 1; // front
+		case 1: return 2; // right
+		case 3: return 3; // left
+		default:
+			throw new Error("Target opposite to origin");
+	}
+
+}

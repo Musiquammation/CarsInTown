@@ -1,4 +1,4 @@
-import { Direction, getDirectionDelta } from "./Direction";
+import { Direction, getAbsoluteToRelativeDirection, getDirectionDelta, rotateDirectionToLeft, rotateDirectionToRight } from "./Direction";
 import { GameMap } from "./GameMap";
 import { road_t } from "./road_t";
 import { RoadType } from "./roadtypes";
@@ -8,45 +8,24 @@ interface Spy {
 	y: number;
 	dx: number;
 	dy: number;
-	dirFlag: road_t;
-	nright: road_t;
-	nup: road_t;
-	nleft: road_t;
-	ndown: road_t;
+	dir: Direction;
+	prevDir?: Direction;
 }
 
-function moveSpy(map: GameMap, spy: Spy) {
-	spy.x += spy.dx;
-	spy.y += spy.dy;
 
-	if (spy.x < 0 || spy.y < 0 || spy.x >= map.size || spy.y >= map.size)
-		return true;
-
-	spy.nright = map.getRoad(spy.x + 1, spy.y);
-	spy.nup = map.getRoad(spy.x, spy.y + 1);
-	spy.nleft = map.getRoad(spy.x - 1, spy.y);
-	spy.ndown = map.getRoad(spy.x, spy.y - 1);
-	return false;
-}
-
-function createSpy(map: GameMap, x: number, y: number, direction: Direction) {
+function createSpy(
+	x: number,
+	y: number,
+	direction: Direction
+) {
 	const delta = getDirectionDelta(direction);
-
-	const nright = map.getRoad(x + 1, y);
-	const nup = map.getRoad(x, y + 1);
-	const nleft = map.getRoad(x - 1, y);
-	const ndown = map.getRoad(x, y - 1);
 
 	const spy: Spy = {
 		x: x,
 		y: y,
 		dx: delta.x,
 		dy: delta.y,
-		dirFlag: 1 << (direction+4),
-		nright,
-		nup,
-		nleft,
-		ndown
+		dir: direction
 	};
 
 	return spy;
@@ -72,7 +51,7 @@ function getDirections(map: GameMap, x: number, y: number) {
 	const cell = map.getRoad(x, y);
 	switch ((cell & 0xf) as RoadType) {
 		case RoadType.VOID: {
-			return 0;
+			return null;
 		}
 
 		case RoadType.ROAD: {
@@ -132,6 +111,33 @@ export namespace roadfn {
 
 	}
 
+
+	const DIRECTIONS: Direction[] = [
+		Direction.RIGHT, Direction.UP,
+		Direction.LEFT, Direction.DOWN
+	];
+
+	function getRelativeSide(origin: number, target: number): number {
+		const diff = (target - origin + 4) % 4;
+
+		switch (diff) {
+			case 0:
+				return 1; // front
+
+			case 1:
+				return 2; // right
+
+			case 3:
+				return 3; // left
+
+			case 2:
+				return 6; // left-right (demi-tour)
+
+			default:
+				return 0;
+		}
+	}
+
 	export function placeRoad(map: GameMap, originX: number, originY: number) {
 		// Add direction block
 		{
@@ -157,15 +163,19 @@ export namespace roadfn {
 			}
 		}
 
-		const spies: (Spy | null)[] = [
-			Direction.RIGHT, Direction.UP,
-			Direction.LEFT, Direction.DOWN
-		].filter(dir => {
-			const {x, y} = getDirectionDelta(dir);
-			const flag = getDirections(map, originX - x, originY - y);
-			return (flag & (1 << (dir+4)));
-		}).map(dir => createSpy(map, originX, originY, dir));
 
+
+
+		const spies: (Spy | null)[] = [];
+		for (const dir of DIRECTIONS) {
+			const {x, y} = getDirectionDelta(dir);
+
+			// Front spy
+			const flag = getDirections(map, originX - x, originY - y);
+			if (flag && flag & (1 << (dir+4))) {
+				spies.push(createSpy(originX - x, originY - y, dir));
+			}
+		}
 
 
 
@@ -173,43 +183,130 @@ export namespace roadfn {
 		while (count > 0) {
 			count = spies.length;
 
+			const placed = new Array<{
+				x: number, y: number,
+				origin: Direction,
+				targets: Direction[]
+			}>();
+
+
+			const newSpies = new Array<Spy>();
+
 			for (let i = 0; i < spies.length; i++) {
 				const spy = spies[i];
 				if (spy === null) {count--; continue;}
 	
 	
-				function killSpy() {
-					spies[i] = null;
-					count--;
+				// Move spy
+				spy.x += spy.dx;
+				spy.y += spy.dy;
+
+
+				const targets = new Array<Direction>();
+				
+				// Front
+				{
+					const dirs = getDirections(map, spy.x, spy.y);
+					if (dirs === null || (dirs & (1<<(4+spy.dir)))) {
+						// Kill spy
+						spies[i] = null;
+						count--;
+						continue;
+					}
+					
+					if (getDirections(map, spy.x+spy.dx, spy.y+spy.dy) !== null) {
+						targets.push(spy.dir);
+					}
 				}
 				
-				const cell = map.getRoad(spy.x, spy.y);
-				switch ((cell & 0xf) as RoadType) {
-					case RoadType.VOID: {
-						// Kill spy
-						killSpy();
-						break;
-					}
 	
-					case RoadType.ROAD: {
-						map.setRoad(spy.x, spy.y, cell | spy.dirFlag)
-						break;
+				// Turn left
+				{
+					const x = spy.x + spy.dy;
+					const y = spy.y - spy.dx;
+					const dir = rotateDirectionToLeft(spy.dir);
+					const dirs = getDirections(map, x, y);
+					if (dirs !== null && ((dirs & 0b11110000 & ~(1<<(4+dir))) === 0)) {
+						newSpies.push(createSpy(spy.x, spy.y, dir));
+						targets.push(dir);
 					}
-	
-					case RoadType.TARGET:
-					case RoadType.DIRECTION:
-					case RoadType.YIELD:
-					case RoadType.LIGHT:
-						break;
 				}
-	
-				console.log(spy);
-	
-				// For next iteration
-				if (moveSpy(map, spy)) {
-					killSpy(); // spy out of bounds
+
+				// Turn right
+				{
+					const x = spy.x - spy.dy;
+					const y = spy.y + spy.dx;
+					const dir = rotateDirectionToRight(spy.dir);
+					const dirs = getDirections(map, x, y);
+					if (dirs !== null && ((dirs & 0b11110000 & ~(1<<(4+dir))) === 0)) {
+						newSpies.push(createSpy(spy.x, spy.y, dir));
+						targets.push(dir);
+					}
+				}
+
+				placed.push({x: spy.x, y: spy.y, origin: spy.dir, targets});
+			}
+
+			// Add placed
+			for (const i of placed) {
+				const cell = map.getRoad(i.x, i.y);
+				switch ((cell & 0xf) as RoadType) {
+				case RoadType.VOID:
+				case RoadType.TARGET:
+					break;
+
+				case RoadType.YIELD:
+				case RoadType.LIGHT:
+					break;
+
+				case RoadType.ROAD: {
+					const targets = i.targets;
+					const origin = i.origin;
+
+					console.log(origin, targets);
+					if (
+						targets.length === 0 ||
+						(targets.length === 1 && targets[0] === origin)
+					) {
+						map.setRoad(i.x, i.y, cell | (1<<(origin+4)));
+						break
+					}
+
+					let side = 0;
+					for (const target of targets) {
+						const diff = (target - origin + 4) % 4;
+						switch (diff) {
+						case 0: side |= 1; break;
+						case 1: side |= 4; break;
+						case 2: throw new Error("Opposite direction");
+						case 3: side |= 2; break;
+						}	
+					}
+
+					const table = [0,1,2,4,3,5,6,7];
+					const data = RoadType.DIRECTION |
+						(table[side] << 4) |
+						(origin<<10);
+
+					map.setRoad(i.x, i.y, data);
+
+					break;
+					
+				}
+
+				case RoadType.DIRECTION: {
+					break;
+				}
 				}
 			}
+
+
+
+			// Add spies
+			spies.push(...newSpies);
+			count += newSpies.length;
+
+
 		}
 	}
 }
