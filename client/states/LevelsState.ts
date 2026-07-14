@@ -87,9 +87,9 @@ const LEVELS: MapConstructor[] = [
 				label: "r+",
 				x: 6, y: 10,
 				spawnCount: 50000,
-				spawnDelay: 60,
+				spawnDelay: 15,
 				color: CarColor.RED,
-				targets: ["r+"]
+				targets: ["r-"]
 			},
 
 			{
