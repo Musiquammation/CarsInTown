@@ -1,267 +1,324 @@
+/**
+ * Data layout structure:
+ * +00: (type)
+ * +04: first:  side
+ * +07: second: side
+ * +10: first:  direction
+ * +12: second: direction
+ * +14: (empty)
+ * +15: (taken)
+ * * for side:
+ * 0: nothing, 1: front, 2: right, 3: left, 4: front-right, 5: front-left, 6: left-right, 7: all
+ */
+
 function getSide(data: number, direction: number): number {
-	const dir1 = (data >> 10) & 0x3;
-	const dir2 = (data >> 12) & 0x3;
-	const side1 = (data >> 4) & 0x7;
-	const side2 = (data >> 7) & 0x7;
+    const dir1 = (data >> 10) & 0x3;
+    const dir2 = (data >> 12) & 0x3;
+    const side1 = (data >> 4) & 0x7;
+    const side2 = (data >> 7) & 0x7;
 
-	if (side1 !== 0 && dir1 === direction) return side1;
-	if (side2 !== 0 && dir2 === direction) return side2;
-
-	return 0;
+    if (side1 !== 0 && dir1 === direction) return side1;
+    if (side2 !== 0 && dir2 === direction) return side2;
+    return 0;
 }
 
 function setSide(data: number, direction: number, value: number): number {
-	const dir1 = (data >> 10) & 0x3;
-	const dir2 = (data >> 12) & 0x3;
-	const side1 = (data >> 4) & 0x7;
-	const side2 = (data >> 7) & 0x7;
+    const dir1 = (data >> 10) & 0x3;
+    const dir2 = (data >> 12) & 0x3;
+    let side1 = (data >> 4) & 0x7;
+    let side2 = (data >> 7) & 0x7;
 
-	if (side1 !== 0 && dir1 === direction) {
-		data &= ~(0x7 << 4);
-		data |= (value & 0x7) << 4;
-		return data;
-	}
-	if (side2 !== 0 && dir2 === direction) {
-		data &= ~(0x7 << 7);
-		data |= (value & 0x7) << 7;
-		return data;
-	}
-
-	if (side1 === 0) {
-		data &= ~(0x7 << 4);
-		data &= ~(0x3 << 10);
-		data |= (value & 0x7) << 4;
-		data |= (direction & 0x3) << 10;
-		return data;
-	}
-	if (side2 === 0) {
-		data &= ~(0x7 << 7);
-		data &= ~(0x3 << 12);
-		data |= (value & 0x7) << 7;
-		data |= (direction & 0x3) << 12;
-		return data;
-	}
-
-	return 0;
+    // If direction already exists in slot 1
+    if (side1 !== 0 && dir1 === direction) {
+        data &= ~(0x7 << 4);
+        data |= (value & 0x7) << 4;
+        return data;
+    }
+    // If direction already exists in slot 2
+    if (side2 !== 0 && dir2 === direction) {
+        data &= ~(0x7 << 7);
+        data |= (value & 0x7) << 7;
+        return data;
+    }
+    // If slot 1 is free
+    if (side1 === 0) {
+        data &= ~(0x7 << 4);
+        data &= ~(0x3 << 10);
+        data |= (value & 0x7) << 4;
+        data |= (direction & 0x3) << 10;
+        return data;
+    }
+    // If slot 2 is free
+    if (side2 === 0) {
+        data &= ~(0x7 << 7);
+        data &= ~(0x3 << 12);
+        data |= (value & 0x7) << 7;
+        data |= (direction & 0x3) << 12;
+        return data;
+    }
+    return 0; // No free slots
 }
 
-// Direction entries for the dropdown menus
-const DIRECTIONS = [
-	{ value: 0, label: "RIGHT" },
-	{ value: 1, label: "UP" },
-	{ value: 2, label: "LEFT" },
-	{ value: 3, label: "DOWN" },
-] as const;
+// 0: RIGHT (from left to right), 1: UP (from down to up), 2: LEFT (from right to left), 3: DOWN (from up to down)
+const DIRECTIONS = [0, 1, 2, 3];
 
-// Sub-direction checkboxes (relative to the chosen direction)
-const SUB_OPTIONS = [
-	{ key: "front" as const, label: "Front" },
-	{ key: "right" as const, label: "Right" },
-	{ key: "left"  as const, label: "Left"  },
-];
-
-// Convert three booleans to the side enum value
-// 0=nothing 1=front 2=right 3=left 4=front-right 5=front-left 6=left-right 7=all
-function bitsToValue(front: boolean, right: boolean, left: boolean): number {
-	if (front && right && left) return 7;
-	if (right && left)		  return 6;
-	if (front && left)		  return 5;
-	if (front && right)		 return 4;
-	if (left)				   return 3;
-	if (right)				  return 2;
-	if (front)				  return 1;
-	return 0;
-}
-
-// Decompose a side enum value into three booleans
-function valueToBits(v: number): { front: boolean; right: boolean; left: boolean } {
-	return {
-		front: v === 1 || v === 4 || v === 5 || v === 7,
-		right: v === 2 || v === 4 || v === 6 || v === 7,
-		left:  v === 3 || v === 5 || v === 6 || v === 7,
-	};
-}
-
-// Find the two active directions in data, falling back to defaults if needed
-function findDirections(data: number): [number, number] {
-	const used: number[] = [];
-	for (const d of [0, 1, 2, 3]) {
-		if (getSide(data, d) !== 0) used.push(d);
-	}
-
-	const dir0 = used[0] ?? 0;
-	// Pick a second direction different from the first
-	const dir1 = used[1] ?? [0, 1, 2, 3].find(d => d !== dir0)!;
-	return [dir0, dir1];
+interface RenderableLane {
+    fromDir: number;
+    subType: 'front' | 'right' | 'left';
+    path2D: Path2D;   // Chemin de la ligne pour dessin et détection de clic
+    arrow2D: Path2D;  // Chemin du polygone de la flèche
 }
 
 export class TurnSelector {
-	parent: HTMLElement;
-	private callback: ((data: number | null) => void) | null = null;
-	private currentData = 0;
+    parent: HTMLElement;
+    private canvas: HTMLCanvasElement;
+    private ctx: CanvasRenderingContext2D;
+    private errorDiv: HTMLElement;
+    private callback: ((data: number | null) => void) | null = null;
+    
+    private currentData = 0;
+    private lanes: RenderableLane[] = [];
+    private size = 320;
 
-	constructor(parent: HTMLElement) {
-        parent.addEventListener("contextmenu", (e) => {
-            e.preventDefault();
-        });
+    // Current toggled state per entry direction and lane type
+    // structure: state[fromDir][subType] = boolean
+    private state: Record<number, { front: boolean; right: boolean; left: boolean }> = {};
 
+    constructor(parent: HTMLElement) {
+        this.parent = parent;
+        this.canvas = parent.querySelector("#ts-canvas") as HTMLCanvasElement;
+        this.ctx = this.canvas.getContext("2d")!;
+        this.errorDiv = parent.querySelector("#ts-error-msg") as HTMLElement;
+        this.size = this.canvas.width;
 
-		this.parent = parent;
-		this.parent.querySelector("#ts-ok")!
-			.addEventListener("click", () => this.confirm());
-		this.parent.querySelector("#ts-cancel")!
-			.addEventListener("click", () => this.cancel());
-	}
+        parent.addEventListener("contextmenu", (e) => e.preventDefault());
+        this.parent.querySelector("#ts-ok")!.addEventListener("click", () => this.confirm());
+        this.parent.querySelector("#ts-cancel")!.addEventListener("click", () => this.cancel());
+        this.canvas.addEventListener("click", (e) => this.handleCanvasClick(e));
 
-	// Open the selector with the given data, call callback with updated data or null on cancel
-	take(data: number, callback: (data: number | null) => void): void {
-		this.currentData = data;
-		this.callback = callback;
-		this.parent.classList.remove("hidden");
-		this.buildUI(data);
-	}
+        this.initLaneDefinitions();
+    }
 
-	// Build both rows from the current data
-	private buildUI(data: number): void {
-		const [dir0, dir1] = findDirections(data);
-		this.buildRow(0, dir0, dir1, data);
-		this.buildRow(1, dir1, dir0, data);
-	}
+    private initLaneDefinitions() {
+        this.lanes = [];
+        const s = this.size;
 
-	// Build a single direction row (select + checkboxes)
-	private buildRow(
-		rowIndex: 0 | 1,
-		direction: number,
-		otherDirection: number,
-		data: number
-	): void {
-		const row = this.parent.querySelector(`#ts-row-${rowIndex}`) as HTMLElement;
-		row.innerHTML = "";
+        // On définit la rotation pour chaque direction d'entrée
+        // 1: Bas (pas de rotation)
+        // 0: Gauche (rotation 90° horaire)
+        // 3: Haut (rotation 180°)
+        // 2: Droite (rotation 270° horaire)
+        const DIRS = [
+            { dir: 1, rot: 0 },
+            { dir: 0, rot: Math.PI / 2 },
+            { dir: 3, rot: Math.PI },
+            { dir: 2, rot: -Math.PI / 2 }
+        ];
 
-		// Row label
-		const lbl = document.createElement("label");
-		lbl.textContent = rowIndex === 0 ? "1st direction" : "2nd direction";
-		row.appendChild(lbl);
+        for (const { dir, rot } of DIRS) {
+            // Fonction utilitaire pour appliquer la rotation aux coordonnées (autour du centre 0.5, 0.5)
+            const tr = (x: number, y: number) => {
+                const nx = x - 0.5;
+                const ny = y - 0.5;
+                return {
+                    x: (nx * Math.cos(rot) - ny * Math.sin(rot) + 0.5) * s,
+                    y: (nx * Math.sin(rot) + ny * Math.cos(rot) + 0.5) * s
+                };
+            };
+            
+            // Applique la rotation aux angles
+            const tra = (angle: number) => angle + rot;
 
-		// Direction select — exclude the direction used by the other row
-		const select = document.createElement("select");
-		for (const d of DIRECTIONS) {
-			if (d.value === otherDirection) continue;
-			const opt = document.createElement("option");
-			opt.value = String(d.value);
-			opt.textContent = d.label;
-			opt.selected = d.value === direction;
-			select.appendChild(opt);
-		}
-		row.appendChild(select);
+            // Construit un chemin et sa flèche
+            const build = (
+                subType: 'front' | 'right' | 'left',
+                buildPath: (p: Path2D) => void,
+                arrowTip: { x: number, y: number },
+                arrowAngle: number
+            ) => {
+                const path = new Path2D();
+                buildPath(path);
 
-		// Checkboxes for front / right / left
-		const checkDiv = document.createElement("div");
-		checkDiv.className = "ts-checkboxes";
+                const arrow = new Path2D();
+                const tip = tr(arrowTip.x, arrowTip.y);
+                const ang = tra(arrowAngle);
+                
+                // Dimensions de la flèche proportionnelles au canvas
+                const L = s * 0.05; // Longueur
+                const W = s * 0.03; // Demi-largeur
 
-		const currentValue = getSide(data, direction);
-		const bits = valueToBits(currentValue);
+                arrow.moveTo(tip.x, tip.y);
+                arrow.lineTo(tip.x - L * Math.cos(ang) + W * Math.sin(ang), tip.y - L * Math.sin(ang) - W * Math.cos(ang));
+                arrow.lineTo(tip.x - L * Math.cos(ang) - W * Math.sin(ang), tip.y - L * Math.sin(ang) + W * Math.cos(ang));
+                arrow.closePath();
 
-		for (const sub of SUB_OPTIONS) {
-			const lbl2 = document.createElement("label");
-			const cb = document.createElement("input");
-			cb.type = "checkbox";
-			cb.dataset.key = sub.key;
-			cb.checked = bits[sub.key];
-			lbl2.appendChild(cb);
-			lbl2.append(" " + sub.label);
-			checkDiv.appendChild(lbl2);
-		}
+                this.lanes.push({ fromDir: dir, subType, path2D: path, arrow2D: arrow });
+            };
 
-		row.appendChild(checkDiv);
+            // --- TOUT DROIT ---
+            build('front', (p) => {
+                const start = tr(0.6, 1);
+                const end = tr(0.6, 0);
+                p.moveTo(start.x, start.y);
+                p.lineTo(end.x, end.y);
+            }, { x: 0.6, y: 0 }, -Math.PI / 2); // pointe vers le HAUT (-90°)
 
-		// Rebuild both rows when direction changes to avoid duplicates
-		select.addEventListener("change", () => this.onDirectionChange(rowIndex));
-	}
+            // --- TOURNER A DROITE ---
+            build('right', (p) => {
+                const p1 = tr(0.6, 1);
+                const p2 = tr(0.6, 0.8);
+                const c = tr(0.8, 0.8);
+                const p4 = tr(1, 0.6);
+                p.moveTo(p1.x, p1.y);
+                p.lineTo(p2.x, p2.y);
+                p.arc(c.x, c.y, 0.2 * s, tra(Math.PI), tra(1.5 * Math.PI), false);
+                p.lineTo(p4.x, p4.y);
+            }, { x: 1, y: 0.6 }, 0); // pointe vers la DROITE (0°)
 
-	// Handle direction change: resolve conflicts and rebuild both rows
-	private onDirectionChange(changedRow: 0 | 1): void {
-		const otherRow = (changedRow === 0 ? 1 : 0) as 0 | 1;
+            // --- TOURNER A GAUCHE ---
+            build('left', (p) => {
+                const p1 = tr(0.6, 1);
+                const p2 = tr(0.6, 0.6);
+                const c = tr(0.4, 0.6);
+                const p4 = tr(0, 0.4);
+                p.moveTo(p1.x, p1.y);
+                p.lineTo(p2.x, p2.y);
+                p.arc(c.x, c.y, 0.2 * s, tra(0), tra(-Math.PI / 2), true);
+                p.lineTo(p4.x, p4.y);
+            }, { x: 0, y: 0.4 }, Math.PI); // pointe vers la GAUCHE (180°)
+        }
+    }
 
-		const changedSelect = this.parent.querySelector(
-			`#ts-row-${changedRow} select`
-		) as HTMLSelectElement;
-		const otherSelect = this.parent.querySelector(
-			`#ts-row-${otherRow} select`
-		) as HTMLSelectElement;
+    public take(data: number, callback: (data: number | null) => void): void {
+        this.currentData = data;
+        this.callback = callback;
+        this.parent.classList.remove("hidden");
+        this.errorDiv.textContent = "";
 
-		const newDir	  = parseInt(changedSelect.value);
-		const currentOther = parseInt(otherSelect.value);
+        for (const d of DIRECTIONS) {
+            const sideVal = getSide(data, d);
+            this.state[d] = {
+                front: sideVal === 1 || sideVal === 4 || sideVal === 5 || sideVal === 7,
+                right: sideVal === 2 || sideVal === 4 || sideVal === 6 || sideVal === 7,
+                left:  sideVal === 3 || sideVal === 5 || sideVal === 6 || sideVal === 7,
+            };
+        }
+        this.draw();
+    }
 
-		if (newDir === currentOther) {
-			// Conflict: assign the other row a free direction
-			const fallback = [0, 1, 2, 3].find(d => d !== newDir)!;
-			this.buildRow(changedRow, newDir,	 fallback, this.currentData);
-			this.buildRow(otherRow,   fallback,   newDir,   this.currentData);
-		} else {
-			this.buildRow(changedRow, newDir,		currentOther, this.currentData);
-			this.buildRow(otherRow,   currentOther,  newDir,	   this.currentData);
-		}
-	}
+    private draw(): void {
+        this.ctx.clearRect(0, 0, this.size, this.size);
+        
+        // Dessin des bords décoratifs de l'intersection
+        this.ctx.strokeStyle = '#2d2d35';
+        this.ctx.lineWidth = 2;
+        const c1 = this.size * 0.2; // Limite intérieure
+        const c2 = this.size * 0.8; // Limite extérieure
 
-	// Read the current state of both rows
-	private readRows(): { dir: number; value: number }[] {
-		return ([0, 1] as const).map(rowIndex => {
-			const select = this.parent.querySelector(
-				`#ts-row-${rowIndex} select`
-			) as HTMLSelectElement;
-			const checkDiv = this.parent.querySelector(
-				`#ts-row-${rowIndex} .ts-checkboxes`
-			) as HTMLElement;
+        this.ctx.beginPath();
+        // Coin Haut Gauche
+        this.ctx.moveTo(c1, 0); this.ctx.lineTo(c1, c1); this.ctx.lineTo(0, c1);
+        // Coin Bas Gauche
+        this.ctx.moveTo(0, c2); this.ctx.lineTo(c1, c2); this.ctx.lineTo(c1, this.size);
+        // Coin Bas Droite
+        this.ctx.moveTo(c2, this.size); this.ctx.lineTo(c2, c2); this.ctx.lineTo(this.size, c2);
+        // Coin Haut Droite
+        this.ctx.moveTo(this.size, c1); this.ctx.lineTo(c2, c1); this.ctx.lineTo(c2, 0);
+        this.ctx.stroke();
 
-			const dir = parseInt(select.value);
+        // Dessin de chaque direction
+        this.ctx.lineJoin = 'round';
+        this.ctx.lineCap = 'round';
 
-			let front = false, right = false, left = false;
-			checkDiv.querySelectorAll<HTMLInputElement>("input[type=checkbox]").forEach(cb => {
-				if (cb.dataset.key === "front") front = cb.checked;
-				if (cb.dataset.key === "right") right = cb.checked;
-				if (cb.dataset.key === "left")  left  = cb.checked;
-			});
+        for (const lane of this.lanes) {
+            const isActive = this.state[lane.fromDir]?.[lane.subType];
+            this.ctx.strokeStyle = isActive ? '#ff0044' : '#ffffff';
+            this.ctx.fillStyle = isActive ? '#ff0044' : '#ffffff';
+            this.ctx.lineWidth = isActive ? 5 : 2;
 
-			return { dir, value: bitsToValue(front, right, left) };
-		});
-	}
+            this.ctx.stroke(lane.path2D);
+            this.ctx.fill(lane.arrow2D);
+        }
+    }
 
-	// Apply the selected values to data and call the callback
-	private confirm(): void {
-		const rows = this.readRows();
-		let data = this.currentData;
+    private handleCanvasClick(e: MouseEvent): void {
+        const rect = this.canvas.getBoundingClientRect();
+        // Calcul pour gérer les cas où le CSS modifie la taille du canvas
+        const scaleX = this.canvas.width / rect.width;
+        const scaleY = this.canvas.height / rect.height;
+        const x = (e.clientX - rect.left) * scaleX;
+        const y = (e.clientY - rect.top) * scaleY;
 
-		// Clear directions not selected in either row
-		for (const d of [0, 1, 2, 3]) {
-			if (d !== rows[0].dir && d !== rows[1].dir) {
-				const result = setSide(data, d, 0);
-				if (result !== 0) data = result;
-			}
-		}
+        let clickedLane: RenderableLane | null = null;
+        
+        // Largeur fictive pour la tolérance du clic
+        this.ctx.lineWidth = 16; 
 
-		// Write the two selected directions
-		for (const { dir, value } of rows) {
-			const result = setSide(data, dir, value);
-			if (result !== 0) data = result;
-		}
+        for (const lane of this.lanes) {
+            // isPointInStroke vérifie intelligemment les arcs et les lignes pour nous !
+            if (this.ctx.isPointInStroke(lane.path2D, x, y) || this.ctx.isPointInPath(lane.arrow2D, x, y)) {
+                clickedLane = lane;
+                break;
+            }
+        }
 
-		this.close(data);
-	}
+        if (clickedLane) {
+            this.errorDiv.textContent = "";
+            const dir = clickedLane.fromDir;
+            const sub = clickedLane.subType;
+            const currentVal = this.state[dir][sub];
 
-	private cancel(): void {
-		this.close(null);
-	}
+            if (!currentVal) {
+                const activeOrigins = DIRECTIONS.filter(d => this.state[d].front || this.state[d].right || this.state[d].left);
+                if (activeOrigins.length >= 2 && !activeOrigins.includes(dir)) {
+                    this.errorDiv.textContent = "Maximum of 2 entry directions allowed!";
+                    return;
+                }
+            }
 
-	private close(result: number | null): void {
-		this.parent.classList.add("hidden");
-		if (this.callback) {
-			this.callback(result);
-			this.callback = null;
-		}
-	}
+            this.state[dir][sub] = !currentVal;
+            this.draw();
+        }
+    }
+
+    private bitsToValue(front: boolean, right: boolean, left: boolean): number {
+        if (front && right && left) return 7;
+        if (right && left)          return 6;
+        if (front && left)          return 5;
+        if (front && right)         return 4;
+        if (left)                   return 3;
+        if (right)                  return 2;
+        if (front)                  return 1;
+        return 0;
+    }
+
+    private confirm(): void {
+        let data = 0; 
+        const activeDirs = DIRECTIONS.filter(d => this.state[d].front || this.state[d].right || this.state[d].left);
+
+        if (activeDirs[0] !== undefined) {
+            const val = this.bitsToValue(this.state[activeDirs[0]].front, this.state[activeDirs[0]].right, this.state[activeDirs[0]].left);
+            data = setSide(data, activeDirs[0], val);
+        }
+        if (activeDirs[1] !== undefined) {
+            const val = this.bitsToValue(this.state[activeDirs[1]].front, this.state[activeDirs[1]].right, this.state[activeDirs[1]].left);
+            data = setSide(data, activeDirs[1], val);
+        }
+
+        this.close(data);
+    }
+
+    private cancel(): void {
+        this.close(null);
+    }
+
+    private close(result: number | null): void {
+        this.parent.classList.add("hidden");
+        if (this.callback) {
+            this.callback(result);
+            this.callback = null;
+        }
+    }
 }
 
-export const turnSelector = new TurnSelector(
-	document.getElementById("turnSelector")!
-);
+export const turnSelector = new TurnSelector(document.getElementById("turnSelector")!);
