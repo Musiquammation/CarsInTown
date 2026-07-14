@@ -40,7 +40,7 @@ export class LevelsState extends GameState {
 
 	exit() {
 		if (window.DEBUG) {
-			return LEVELS[4];
+			return LEVELS[5];
 			
 		} else {
 			const v = prompt(`Level? [1 to ${LEVELS.length-1}]`);
@@ -485,28 +485,28 @@ const LEVELS: MapConstructor[] = [
 
 			// P Receivers (top-right)
 			{
-				label: "rP",
+				label: "bP",
 				x: 22, y: 1,
 				spawnCount: 20,
 				spawnDelay: 40,
 				targets: []
 			},
 			{
-				label: "yP",
+				label: "gP",
 				x: 23, y: 1,
 				spawnCount: 20,
 				spawnDelay: 40,
 				targets: []
 			},
 			{
-				label: "gP",
+				label: "yP",
 				x: 25, y: 1,
 				spawnCount: 20,
 				spawnDelay: 40,
 				targets: []
 			},
 			{
-				label: "bP",
+				label: "rP",
 				x: 26, y: 1,
 				spawnCount: 20,
 				spawnDelay: 40,
@@ -580,8 +580,146 @@ const LEVELS: MapConstructor[] = [
 			},
 
 		]
-	})
+	}),
 
 	
+	// Level 5
+	new MapConstructor({
+		size: 32,
+
+		roads: [],
+
+		targets: [
+			{
+				label: "r1",
+				x: 18, y: 30,
+				spawnCount: 90,
+				spawnDelay: 15,
+				targets: ["rA", "rC", "rA", "rE"]
+			},
+
+			{
+				label: "r2",
+				x: 21, y: 30,
+				spawnCount: 90,
+				spawnDelay: 15,
+				targets: ["rB", "rD", "rB", "rF"]
+			},
+
+			{
+				label: "rC",
+				x: 1, y: 13,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "rD",
+				x: 1, y: 11,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "rE",
+				x: 30, y: 11,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "rF",
+				x: 30, y: 13,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "rA",
+				x: 18, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "rB",
+				x: 21, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+
+
+			{
+				label: "b1",
+				x: 13, y: 1,
+				spawnCount: 90,
+				spawnDelay: 15,
+				targets: ["bA", "bC", "bA", "bE"]
+			},
+
+			{
+				label: "b2",
+				x: 10, y: 1,
+				spawnCount: 90,
+				spawnDelay: 15,
+				targets: ["bB", "bD", "bB", "bF"]
+			},
+
+			{
+				label: "bC",
+				x: 30, y: 18,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "bD",
+				x: 30, y: 20,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "bE",
+				x: 1, y: 20,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "bF",
+				x: 1, y: 18,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "bA",
+				x: 13, y: 30,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "bB",
+				x: 10, y: 30,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+		]
+	}),
 ];
 
