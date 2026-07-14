@@ -40,7 +40,7 @@ export class LevelsState extends GameState {
 
 	exit() {
 		if (window.DEBUG) {
-			return LEVELS[0];
+			return LEVELS[4];
 			
 		} else {
 			const v = prompt(`Level? [1 to ${LEVELS.length-1}]`);
@@ -333,6 +333,255 @@ const LEVELS: MapConstructor[] = [
 			
 		]
 	}),
+
+
+	// Level 4
+	new MapConstructor({
+		size: 32,
+
+		roads: [
+			
+		],
+
+		targets: [
+
+			// Red spawners
+			{
+				label: "r1",
+				x: 30, y: 5,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["rP", "rQ", "rR", "rS"]
+			},
+
+			{
+				label: "r2",
+				x: 30, y: 7,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["rP", "rQ", "rR", "rS"]
+			},
+
+			{
+				label: "r3",
+				x: 30, y: 9,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["rP", "rQ", "rR", "rS"]
+			},
+
+		
+			// Yellow spawners
+			{
+				label: "y1",
+				x: 5, y: 1,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["yP", "yQ", "yR", "yS"]
+			},
+
+			{
+				label: "y2",
+				x: 7, y: 1,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["yP", "yQ", "yR", "yS"]
+			},
+
+			{
+				label: "y3",
+				x: 9, y: 1,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["yP", "yQ", "yR", "yS"]
+			},
+
+			
+			// Green spawners
+			{
+				label: "g1",
+				x: 1, y: 22,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["gP", "gQ", "gR", "gS"]
+			},
+
+			{
+				label: "g2",
+				x: 1, y: 24,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["gP", "gQ", "gR", "gS"]
+			},
+
+			{
+				label: "g3",
+				x: 1, y: 26,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["gP", "gQ", "gR", "gS"]
+			},
+
+
+			// Blue spawners
+			{
+				label: "b1",
+				x: 22, y: 30,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["bP", "bQ", "bR", "bS"]
+			},
+
+			{
+				label: "b2",
+				x: 24, y: 30,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["bP", "bQ", "bR", "bS"]
+			},
+
+			{
+				label: "b3",
+				x: 26, y: 30,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: ["bP", "bQ", "bR", "bS"]
+			},
+
+
+
+
+
+
+			// S Receivers (bottom-right)
+			{
+				label: "rS",
+				x: 30, y: 26,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+			{
+				label: "yS",
+				x: 30, y: 25,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+			{
+				label: "gS",
+				x: 30, y: 23,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+			{
+				label: "bS",
+				x: 30, y: 22,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+
+			// P Receivers (top-right)
+			{
+				label: "rP",
+				x: 22, y: 1,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+			{
+				label: "yP",
+				x: 23, y: 1,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+			{
+				label: "gP",
+				x: 25, y: 1,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+			{
+				label: "bP",
+				x: 26, y: 1,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+
+			// Q Receivers (top-left)
+			{
+				label: "rQ",
+				x: 1, y: 5,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+
+			{
+				label: "yQ",
+				x: 1, y: 6,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+
+			{
+				label: "gQ",
+				x: 1, y: 8,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+
+			{
+				label: "bQ",
+				x: 1, y: 9,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+
+			// R Receivers (bottom-left)
+			{
+				label: "rR",
+				x: 5, y: 30,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+
+			{
+				label: "yR",
+				x: 6, y: 30,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+
+			{
+				label: "gR",
+				x: 8, y: 30,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+
+			{
+				label: "bR",
+				x: 9, y: 30,
+				spawnCount: 20,
+				spawnDelay: 40,
+				targets: []
+			},
+
+		]
+	})
+
 	
 ];
 
