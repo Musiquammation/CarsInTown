@@ -40,7 +40,7 @@ export class LevelsState extends GameState {
 
 	exit() {
 		if (window.DEBUG) {
-			return LEVELS[5];
+			return LEVELS[6];
 			
 		} else {
 			const v = prompt(`Level? [1 to ${LEVELS.length-1}]`);
@@ -721,5 +721,225 @@ const LEVELS: MapConstructor[] = [
 			},
 		]
 	}),
+
+	// Level 6
+	new MapConstructor({
+		size: 32,
+
+		roads: [],
+
+		targets: [
+			{
+				label: "p+",
+				x: 1, y: 15,
+				spawnCount: 24,
+				spawnDelay: 30,
+				targets: ["pT"]
+			},
+			
+			{
+				label: "pT",
+				x: 15, y: 15,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: ["p-"]
+			},
+
+			{
+				label: "p-",
+				x: 30, y: 15,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "r+",
+				x: 8, y: 28,
+				spawnCount: 100,
+				spawnDelay: 7,
+				targets: ["rA", "rB", "rC", "rD", "rE"]
+			},
+
+			{
+				label: "rY",
+				x: 22, y: 28,
+				spawnCount: 100,
+				spawnDelay: 7,
+				targets: ["rA", "rB", "rC", "rD", "rE"]
+			},
+
+			{
+				label: "rA",
+				x: 13, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "rB",
+				x: 14, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "rC",
+				x: 15, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "rD",
+				x: 16, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "rE",
+				x: 17, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+		]
+	}),
+
+	// Level 7
+	new MapConstructor({
+		size: 32,
+
+		roads: [],
+
+		targets: [
+			{
+				label: "p+",
+				x: 1, y: 15,
+				spawnCount: 24,
+				spawnDelay: 30,
+				targets: ["pT"]
+			},
+			
+			{
+				label: "pT",
+				x: 15, y: 15,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: ["p-"]
+			},
+
+			{
+				label: "p-",
+				x: 30, y: 15,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "b+",
+				x: 8, y: 28,
+				spawnCount: 100,
+				spawnDelay: 7,
+				targets: ["bA", "bB", "bC", "bD", "bE"]
+			},
+
+			{
+				label: "g+",
+				x: 22, y: 28,
+				spawnCount: 100,
+				spawnDelay: 7,
+				targets: ["gA", "gB", "gC", "gD", "gE"]
+			},
+
+			{
+				label: "bA",
+				x: 26, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "bB",
+				x: 27, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "bC",
+				x: 28, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "bD",
+				x: 29, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "bE",
+				x: 30, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "gA",
+				x: 1, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "gB",
+				x: 2, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "gC",
+				x: 3, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "gD",
+				x: 4, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+
+			{
+				label: "gE",
+				x: 5, y: 1,
+				spawnCount: 0,
+				spawnDelay: 5,
+				targets: []
+			},
+		]
+	}),
+	
+	
 ];
 
