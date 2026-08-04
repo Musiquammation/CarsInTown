@@ -291,8 +291,8 @@ class ImageLoader {
     const clean = hex.replace("#", "");
     const r = parseInt(clean.substring(0, 2), 16);
     const g = parseInt(clean.substring(2, 4), 16);
-    const b2 = parseInt(clean.substring(4, 6), 16);
-    return [r, g, b2];
+    const b = parseInt(clean.substring(4, 6), 16);
+    return [r, g, b];
   }
   recolorImage(img, checked, target) {
     const canvas = document.createElement("canvas");
@@ -447,17 +447,6 @@ var states;
   }
   states2.Home = Home;
 })(states || (states = {}));
-var roadfn;
-((roadfn2) => {
-  function getType(road) {
-    return road & 7;
-  }
-  roadfn2.getType = getType;
-  function setType(type) {
-    return type & 7;
-  }
-  roadfn2.setType = setType;
-})(roadfn || (roadfn = {}));
 var Direction = /* @__PURE__ */ ((Direction2) => {
   Direction2[Direction2["RIGHT"] = 0] = "RIGHT";
   Direction2[Direction2["UP"] = 1] = "UP";
@@ -553,79 +542,6 @@ function getDirectionDelta(direction) {
   }
   return { x, y };
 }
-var HandSelection = /* @__PURE__ */ ((HandSelection2) => {
-  HandSelection2[HandSelection2["NONE"] = 0] = "NONE";
-  HandSelection2[HandSelection2["ROAD"] = 1] = "ROAD";
-  HandSelection2[HandSelection2["ERASE"] = 2] = "ERASE";
-  HandSelection2[HandSelection2["ROTATE"] = 3] = "ROTATE";
-  HandSelection2[HandSelection2["MOVE"] = 4] = "MOVE";
-  HandSelection2[HandSelection2["TURN"] = 5] = "TURN";
-  HandSelection2[HandSelection2["YIELD"] = 6] = "YIELD";
-  HandSelection2[HandSelection2["LIGHT"] = 7] = "LIGHT";
-  return HandSelection2;
-})(HandSelection || {});
-const zoomContainerHtml = document.getElementById("zoomContainer");
-const HAND_SELECTION_ICONS = [
-  "icon_none",
-  "icon_road",
-  "icon_erase",
-  "icon_rotate",
-  "icon_move",
-  "turn_turn",
-  "yield",
-  "light_green"
-];
-class HandSelector {
-  constructor(panelDiv) {
-    this.currentMode = 0;
-    this.panelDiv = panelDiv;
-  }
-  getDiv(idx) {
-    return this.panelDiv.children[idx].children[0];
-  }
-  setMode(idx) {
-    this.panelDiv.children[this.currentMode].classList.remove("selected");
-    this.panelDiv.children[idx].classList.add("selected");
-    this.currentMode = idx;
-    if (idx === 4) {
-      zoomContainerHtml.classList.remove("hidden");
-    } else {
-      zoomContainerHtml.classList.add("hidden");
-    }
-  }
-  getMode() {
-    return this.currentMode;
-  }
-  appendDivList() {
-    const length = Object.values(HandSelection).length / 2;
-    for (let i = 0; i < length; i++) {
-      const div = document.createElement("div");
-      const subDiv = document.createElement("div");
-      div.appendChild(subDiv);
-      this.panelDiv.appendChild(div);
-      const idx = i;
-      div.addEventListener("click", () => this.setMode(idx));
-      div.addEventListener("touchstart", () => this.setMode(idx));
-    }
-    this.panelDiv.children[0].classList.add("selected");
-  }
-  showPanel() {
-    this.panelDiv.classList.remove("hidden");
-  }
-  hidePanel() {
-    this.setMode(
-      0
-      /* NONE */
-    );
-  }
-}
-const handSelector = new HandSelector(document.getElementById("handPanel"));
-handSelector.appendDivList();
-function produceStatsPanel(map) {
-  const panel = document.createElement("div");
-  panel.textContent = "No data...";
-  return panel;
-}
 var RoadType = /* @__PURE__ */ ((RoadType2) => {
   RoadType2[RoadType2["VOID"] = 0] = "VOID";
   RoadType2[RoadType2["ROAD"] = 1] = "ROAD";
@@ -712,7 +628,7 @@ function drawRoad(ctx, iloader, road, lightStep) {
   }
   switch (roadfn.getType(road)) {
     case 0:
-      if (road & 1 << 3) {
+      if (road & 1 << 4) {
         ctx.fillStyle = "black";
         ctx.fillRect(0, 0, 1, 1);
         return;
@@ -793,6 +709,222 @@ function onRoadEdit(road) {
     default:
       return null;
   }
+}
+function moveSpy(map, spy) {
+  spy.x += spy.dx;
+  spy.y += spy.dy;
+  if (spy.x < 0 || spy.y < 0 || spy.x >= map.size || spy.y >= map.size)
+    return true;
+  spy.nright = map.getRoad(spy.x + 1, spy.y);
+  spy.nup = map.getRoad(spy.x, spy.y + 1);
+  spy.nleft = map.getRoad(spy.x - 1, spy.y);
+  spy.ndown = map.getRoad(spy.x, spy.y - 1);
+  return false;
+}
+function createSpy(map, x, y, direction) {
+  const delta = getDirectionDelta(direction);
+  const nright = map.getRoad(x + 1, y);
+  const nup = map.getRoad(x, y + 1);
+  const nleft = map.getRoad(x - 1, y);
+  const ndown = map.getRoad(x, y - 1);
+  const spy = {
+    x,
+    y,
+    dx: delta.x,
+    dy: delta.y,
+    dirFlag: 1 << direction + 4,
+    nright,
+    nup,
+    nleft,
+    ndown
+  };
+  return spy;
+}
+function getDirections(map, x, y) {
+  const cell = map.getRoad(x, y);
+  switch (cell & 15) {
+    case RoadType.VOID: {
+      return 0;
+    }
+    case RoadType.ROAD: {
+      return cell;
+    }
+    case RoadType.TARGET: {
+      return cell & 1 << 12 ? -1 : (
+        // spawner
+        0
+      );
+    }
+    case RoadType.DIRECTION: {
+      return 0;
+    }
+    case RoadType.YIELD: {
+      return 0;
+    }
+    case RoadType.LIGHT: {
+      return 0;
+    }
+  }
+}
+function appendDirection(map, x, y, dir) {
+  const cell = map.getRoad(x, y);
+  switch (cell & 15) {
+    case RoadType.ROAD: {
+      break;
+    }
+    case RoadType.DIRECTION: {
+      break;
+    }
+  }
+}
+var roadfn;
+((roadfn2) => {
+  function getType(road) {
+    return road & 15;
+  }
+  roadfn2.getType = getType;
+  function setType(type) {
+    return type & 15;
+  }
+  roadfn2.setType = setType;
+  function deleteRoad(map, originX, originY) {
+  }
+  roadfn2.deleteRoad = deleteRoad;
+  function placeRoad(map, originX, originY) {
+    {
+      const neighboors = [];
+      for (let dir = 0; dir < 4; dir++) {
+        const { x, y } = getDirectionDelta(dir);
+        const flag = getDirections(map, originX - x, originY - y);
+        if (flag) {
+          neighboors.push({ dir, x, y });
+        }
+      }
+      if (neighboors.length === 1) {
+        const n = neighboors[0];
+        appendDirection(map, n.x, n.y, n.dir);
+      }
+    }
+    const spies = [
+      Direction.RIGHT,
+      Direction.UP,
+      Direction.LEFT,
+      Direction.DOWN
+    ].filter((dir) => {
+      const { x, y } = getDirectionDelta(dir);
+      const flag = getDirections(map, originX - x, originY - y);
+      return flag & 1 << dir + 4;
+    }).map((dir) => createSpy(map, originX, originY, dir));
+    let count = spies.length;
+    while (count > 0) {
+      count = spies.length;
+      for (let i = 0; i < spies.length; i++) {
+        let killSpy = function() {
+          spies[i] = null;
+          count--;
+        };
+        const spy = spies[i];
+        if (spy === null) {
+          count--;
+          continue;
+        }
+        const cell = map.getRoad(spy.x, spy.y);
+        switch (cell & 15) {
+          case RoadType.VOID: {
+            killSpy();
+            break;
+          }
+          case RoadType.ROAD: {
+            map.setRoad(spy.x, spy.y, cell | spy.dirFlag);
+            break;
+          }
+          case RoadType.TARGET:
+          case RoadType.DIRECTION:
+          case RoadType.YIELD:
+          case RoadType.LIGHT:
+            break;
+        }
+        console.log(spy);
+        if (moveSpy(map, spy)) {
+          killSpy();
+        }
+      }
+    }
+  }
+  roadfn2.placeRoad = placeRoad;
+})(roadfn || (roadfn = {}));
+var HandSelection = /* @__PURE__ */ ((HandSelection2) => {
+  HandSelection2[HandSelection2["NONE"] = 0] = "NONE";
+  HandSelection2[HandSelection2["ROAD"] = 1] = "ROAD";
+  HandSelection2[HandSelection2["ERASE"] = 2] = "ERASE";
+  HandSelection2[HandSelection2["ROTATE"] = 3] = "ROTATE";
+  HandSelection2[HandSelection2["MOVE"] = 4] = "MOVE";
+  HandSelection2[HandSelection2["TURN"] = 5] = "TURN";
+  HandSelection2[HandSelection2["YIELD"] = 6] = "YIELD";
+  HandSelection2[HandSelection2["LIGHT"] = 7] = "LIGHT";
+  return HandSelection2;
+})(HandSelection || {});
+const zoomContainerHtml = document.getElementById("zoomContainer");
+const HAND_SELECTION_ICONS = [
+  "icon_none",
+  "icon_road",
+  "icon_erase",
+  "icon_rotate",
+  "icon_move",
+  "turn_turn",
+  "yield",
+  "light_green"
+];
+class HandSelector {
+  constructor(panelDiv) {
+    this.currentMode = 0;
+    this.panelDiv = panelDiv;
+  }
+  getDiv(idx) {
+    return this.panelDiv.children[idx].children[0];
+  }
+  setMode(idx) {
+    this.panelDiv.children[this.currentMode].classList.remove("selected");
+    this.panelDiv.children[idx].classList.add("selected");
+    this.currentMode = idx;
+    if (idx === 4) {
+      zoomContainerHtml.classList.remove("hidden");
+    } else {
+      zoomContainerHtml.classList.add("hidden");
+    }
+  }
+  getMode() {
+    return this.currentMode;
+  }
+  appendDivList() {
+    const length = Object.values(HandSelection).length / 2;
+    for (let i = 0; i < length; i++) {
+      const div = document.createElement("div");
+      const subDiv = document.createElement("div");
+      div.appendChild(subDiv);
+      this.panelDiv.appendChild(div);
+      const idx = i;
+      div.addEventListener("click", () => this.setMode(idx));
+      div.addEventListener("touchstart", () => this.setMode(idx));
+    }
+    this.panelDiv.children[0].classList.add("selected");
+  }
+  showPanel() {
+    this.panelDiv.classList.remove("hidden");
+  }
+  hidePanel() {
+    this.setMode(
+      0
+      /* NONE */
+    );
+  }
+}
+const handSelector = new HandSelector(document.getElementById("handPanel"));
+handSelector.appendDivList();
+function produceStatsPanel(map) {
+  const panel = document.createElement("div");
+  panel.textContent = "No data...";
+  return panel;
 }
 const DIRECTIONS$1 = [
   { value: 0, label: "RIGHT" },
@@ -1040,8 +1172,8 @@ function getSide(data, direction) {
 function setSide(data, direction, value) {
   const dir1 = data >> 10 & 3;
   const dir2 = data >> 12 & 3;
-  const side1 = data >> 4 & 7;
-  const side2 = data >> 7 & 7;
+  let side1 = data >> 4 & 7;
+  let side2 = data >> 7 & 7;
   if (side1 !== 0 && dir1 === direction) {
     data &= -113;
     data |= (value & 7) << 4;
@@ -1068,153 +1200,194 @@ function setSide(data, direction, value) {
   }
   return 0;
 }
-const DIRECTIONS = [
-  { value: 0, label: "RIGHT" },
-  { value: 1, label: "UP" },
-  { value: 2, label: "LEFT" },
-  { value: 3, label: "DOWN" }
-];
-const SUB_OPTIONS = [
-  { key: "front", label: "Front" },
-  { key: "right", label: "Right" },
-  { key: "left", label: "Left" }
-];
-function bitsToValue(front, right, left) {
-  if (front && right && left) return 7;
-  if (right && left) return 6;
-  if (front && left) return 5;
-  if (front && right) return 4;
-  if (left) return 3;
-  if (right) return 2;
-  if (front) return 1;
-  return 0;
-}
-function valueToBits(v) {
-  return {
-    front: v === 1 || v === 4 || v === 5 || v === 7,
-    right: v === 2 || v === 4 || v === 6 || v === 7,
-    left: v === 3 || v === 5 || v === 6 || v === 7
-  };
-}
-function findDirections(data) {
-  const used = [];
-  for (const d of [0, 1, 2, 3]) {
-    if (getSide(data, d) !== 0) used.push(d);
-  }
-  const dir0 = used[0] ?? 0;
-  const dir1 = used[1] ?? [0, 1, 2, 3].find((d) => d !== dir0);
-  return [dir0, dir1];
-}
+const DIRECTIONS = [0, 1, 2, 3];
 class TurnSelector {
   constructor(parent) {
     this.callback = null;
     this.currentData = 0;
-    parent.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-    });
+    this.lanes = [];
+    this.size = 320;
+    this.state = {};
     this.parent = parent;
+    this.canvas = parent.querySelector("#ts-canvas");
+    this.ctx = this.canvas.getContext("2d");
+    this.errorDiv = parent.querySelector("#ts-error-msg");
+    this.size = this.canvas.width;
+    parent.addEventListener("contextmenu", (e) => e.preventDefault());
     this.parent.querySelector("#ts-ok").addEventListener("click", () => this.confirm());
     this.parent.querySelector("#ts-cancel").addEventListener("click", () => this.cancel());
+    this.canvas.addEventListener("click", (e) => this.handleCanvasClick(e));
+    this.initLaneDefinitions();
   }
-  // Open the selector with the given data, call callback with updated data or null on cancel
+  initLaneDefinitions() {
+    this.lanes = [];
+    const s = this.size;
+    const DIRS = [
+      { dir: 1, rot: 0 },
+      { dir: 0, rot: Math.PI / 2 },
+      { dir: 3, rot: Math.PI },
+      { dir: 2, rot: -Math.PI / 2 }
+    ];
+    for (const { dir, rot } of DIRS) {
+      const tr = (x, y) => {
+        const nx = x - 0.5;
+        const ny = y - 0.5;
+        return {
+          x: (nx * Math.cos(rot) - ny * Math.sin(rot) + 0.5) * s,
+          y: (nx * Math.sin(rot) + ny * Math.cos(rot) + 0.5) * s
+        };
+      };
+      const tra = (angle) => angle + rot;
+      const build = (subType, buildPath, arrowTip, arrowAngle) => {
+        const path = new Path2D();
+        buildPath(path);
+        const arrow = new Path2D();
+        const tip = tr(arrowTip.x, arrowTip.y);
+        const ang = tra(arrowAngle);
+        const L = s * 0.05;
+        const W = s * 0.03;
+        arrow.moveTo(tip.x, tip.y);
+        arrow.lineTo(tip.x - L * Math.cos(ang) + W * Math.sin(ang), tip.y - L * Math.sin(ang) - W * Math.cos(ang));
+        arrow.lineTo(tip.x - L * Math.cos(ang) - W * Math.sin(ang), tip.y - L * Math.sin(ang) + W * Math.cos(ang));
+        arrow.closePath();
+        this.lanes.push({ fromDir: dir, subType, path2D: path, arrow2D: arrow });
+      };
+      build("front", (p) => {
+        const start = tr(0.6, 1);
+        const end = tr(0.6, 0);
+        p.moveTo(start.x, start.y);
+        p.lineTo(end.x, end.y);
+      }, { x: 0.6, y: 0 }, -Math.PI / 2);
+      build("right", (p) => {
+        const p1 = tr(0.6, 1);
+        const p2 = tr(0.6, 0.8);
+        const c = tr(0.8, 0.8);
+        const p4 = tr(1, 0.6);
+        p.moveTo(p1.x, p1.y);
+        p.lineTo(p2.x, p2.y);
+        p.arc(c.x, c.y, 0.2 * s, tra(Math.PI), tra(1.5 * Math.PI), false);
+        p.lineTo(p4.x, p4.y);
+      }, { x: 1, y: 0.6 }, 0);
+      build("left", (p) => {
+        const p1 = tr(0.6, 1);
+        const p2 = tr(0.6, 0.6);
+        const c = tr(0.4, 0.6);
+        const p4 = tr(0, 0.4);
+        p.moveTo(p1.x, p1.y);
+        p.lineTo(p2.x, p2.y);
+        p.arc(c.x, c.y, 0.2 * s, tra(0), tra(-Math.PI / 2), true);
+        p.lineTo(p4.x, p4.y);
+      }, { x: 0, y: 0.4 }, Math.PI);
+    }
+  }
   take(data, callback) {
     this.currentData = data;
     this.callback = callback;
     this.parent.classList.remove("hidden");
-    this.buildUI(data);
-  }
-  // Build both rows from the current data
-  buildUI(data) {
-    const [dir0, dir1] = findDirections(data);
-    this.buildRow(0, dir0, dir1, data);
-    this.buildRow(1, dir1, dir0, data);
-  }
-  // Build a single direction row (select + checkboxes)
-  buildRow(rowIndex, direction, otherDirection, data) {
-    const row = this.parent.querySelector(`#ts-row-${rowIndex}`);
-    row.innerHTML = "";
-    const lbl = document.createElement("label");
-    lbl.textContent = rowIndex === 0 ? "1st direction" : "2nd direction";
-    row.appendChild(lbl);
-    const select = document.createElement("select");
+    this.errorDiv.textContent = "";
     for (const d of DIRECTIONS) {
-      if (d.value === otherDirection) continue;
-      const opt = document.createElement("option");
-      opt.value = String(d.value);
-      opt.textContent = d.label;
-      opt.selected = d.value === direction;
-      select.appendChild(opt);
+      const sideVal = getSide(data, d);
+      this.state[d] = {
+        front: sideVal === 1 || sideVal === 4 || sideVal === 5 || sideVal === 7,
+        right: sideVal === 2 || sideVal === 4 || sideVal === 6 || sideVal === 7,
+        left: sideVal === 3 || sideVal === 5 || sideVal === 6 || sideVal === 7
+      };
     }
-    row.appendChild(select);
-    const checkDiv = document.createElement("div");
-    checkDiv.className = "ts-checkboxes";
-    const currentValue = getSide(data, direction);
-    const bits = valueToBits(currentValue);
-    for (const sub of SUB_OPTIONS) {
-      const lbl2 = document.createElement("label");
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.dataset.key = sub.key;
-      cb.checked = bits[sub.key];
-      lbl2.appendChild(cb);
-      lbl2.append(" " + sub.label);
-      checkDiv.appendChild(lbl2);
-    }
-    row.appendChild(checkDiv);
-    select.addEventListener("change", () => this.onDirectionChange(rowIndex));
+    this.draw();
   }
-  // Handle direction change: resolve conflicts and rebuild both rows
-  onDirectionChange(changedRow) {
-    const otherRow = changedRow === 0 ? 1 : 0;
-    const changedSelect = this.parent.querySelector(
-      `#ts-row-${changedRow} select`
-    );
-    const otherSelect = this.parent.querySelector(
-      `#ts-row-${otherRow} select`
-    );
-    const newDir = parseInt(changedSelect.value);
-    const currentOther = parseInt(otherSelect.value);
-    if (newDir === currentOther) {
-      const fallback = [0, 1, 2, 3].find((d) => d !== newDir);
-      this.buildRow(changedRow, newDir, fallback, this.currentData);
-      this.buildRow(otherRow, fallback, newDir, this.currentData);
-    } else {
-      this.buildRow(changedRow, newDir, currentOther, this.currentData);
-      this.buildRow(otherRow, currentOther, newDir, this.currentData);
-    }
-  }
-  // Read the current state of both rows
-  readRows() {
-    return [0, 1].map((rowIndex) => {
-      const select = this.parent.querySelector(
-        `#ts-row-${rowIndex} select`
-      );
-      const checkDiv = this.parent.querySelector(
-        `#ts-row-${rowIndex} .ts-checkboxes`
-      );
-      const dir = parseInt(select.value);
-      let front = false, right = false, left = false;
-      checkDiv.querySelectorAll("input[type=checkbox]").forEach((cb) => {
-        if (cb.dataset.key === "front") front = cb.checked;
-        if (cb.dataset.key === "right") right = cb.checked;
-        if (cb.dataset.key === "left") left = cb.checked;
-      });
-      return { dir, value: bitsToValue(front, right, left) };
-    });
-  }
-  // Apply the selected values to data and call the callback
-  confirm() {
-    const rows = this.readRows();
-    let data = this.currentData;
-    for (const d of [0, 1, 2, 3]) {
-      if (d !== rows[0].dir && d !== rows[1].dir) {
-        const result = setSide(data, d, 0);
-        if (result !== 0) data = result;
+  draw() {
+    this.ctx.clearRect(0, 0, this.size, this.size);
+    this.ctx.strokeStyle = "#2d2d35";
+    this.ctx.lineWidth = 2;
+    const c1 = this.size * 0.2;
+    const c2 = this.size * 0.8;
+    this.ctx.beginPath();
+    this.ctx.moveTo(c1, 0);
+    this.ctx.lineTo(c1, c1);
+    this.ctx.lineTo(0, c1);
+    this.ctx.moveTo(0, c2);
+    this.ctx.lineTo(c1, c2);
+    this.ctx.lineTo(c1, this.size);
+    this.ctx.moveTo(c2, this.size);
+    this.ctx.lineTo(c2, c2);
+    this.ctx.lineTo(this.size, c2);
+    this.ctx.moveTo(this.size, c1);
+    this.ctx.lineTo(c2, c1);
+    this.ctx.lineTo(c2, 0);
+    this.ctx.stroke();
+    this.ctx.lineJoin = "round";
+    this.ctx.lineCap = "round";
+    for (const lane of this.lanes) {
+      const isActive = this.state[lane.fromDir]?.[lane.subType];
+      if (!isActive) {
+        this.ctx.strokeStyle = "#ffffff";
+        this.ctx.fillStyle = "#ffffff";
+        this.ctx.lineWidth = 2;
+        this.ctx.stroke(lane.path2D);
+        this.ctx.fill(lane.arrow2D);
       }
     }
-    for (const { dir, value } of rows) {
-      const result = setSide(data, dir, value);
-      if (result !== 0) data = result;
+    for (const lane of this.lanes) {
+      const isActive = this.state[lane.fromDir]?.[lane.subType];
+      if (isActive) {
+        this.ctx.strokeStyle = "#ff0044";
+        this.ctx.fillStyle = "#ff0044";
+        this.ctx.lineWidth = 5;
+        this.ctx.stroke(lane.path2D);
+        this.ctx.fill(lane.arrow2D);
+      }
+    }
+  }
+  handleCanvasClick(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    const scaleX = this.canvas.width / rect.width;
+    const scaleY = this.canvas.height / rect.height;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top) * scaleY;
+    let clickedLane = null;
+    this.ctx.lineWidth = 16;
+    for (const lane of this.lanes) {
+      if (this.ctx.isPointInStroke(lane.path2D, x, y) || this.ctx.isPointInPath(lane.arrow2D, x, y)) {
+        clickedLane = lane;
+        break;
+      }
+    }
+    if (clickedLane) {
+      this.errorDiv.textContent = "";
+      const dir = clickedLane.fromDir;
+      const sub = clickedLane.subType;
+      const currentVal = this.state[dir][sub];
+      if (!currentVal) {
+        const activeOrigins = DIRECTIONS.filter((d) => this.state[d].front || this.state[d].right || this.state[d].left);
+        if (activeOrigins.length >= 2 && !activeOrigins.includes(dir)) {
+          this.errorDiv.textContent = "Maximum of 2 entry directions allowed!";
+          return;
+        }
+      }
+      this.state[dir][sub] = !currentVal;
+      this.draw();
+    }
+  }
+  bitsToValue(front, right, left) {
+    if (front && right && left) return 7;
+    if (right && left) return 6;
+    if (front && left) return 5;
+    if (front && right) return 4;
+    if (left) return 3;
+    if (right) return 2;
+    if (front) return 1;
+    return 0;
+  }
+  confirm() {
+    let data = 0;
+    const activeDirs = DIRECTIONS.filter((d) => this.state[d].front || this.state[d].right || this.state[d].left);
+    if (activeDirs[0] !== void 0) {
+      const val = this.bitsToValue(this.state[activeDirs[0]].front, this.state[activeDirs[0]].right, this.state[activeDirs[0]].left);
+      data = setSide(data, activeDirs[0], val);
+    }
+    if (activeDirs[1] !== void 0) {
+      const val = this.bitsToValue(this.state[activeDirs[1]].front, this.state[activeDirs[1]].right, this.state[activeDirs[1]].left);
+      data = setSide(data, activeDirs[1], val);
     }
     this.close(data);
   }
@@ -1229,9 +1402,7 @@ class TurnSelector {
     }
   }
 }
-const turnSelector = new TurnSelector(
-  document.getElementById("turnSelector")
-);
+const turnSelector = new TurnSelector(document.getElementById("turnSelector"));
 const timeLeftDiv = document.getElementById("timeLeft");
 const scoreDiv = document.getElementById("score");
 const mousePosDiv = document.getElementById("mousePos");
@@ -1255,48 +1426,8 @@ class Game extends GameState {
     const map = this.gameMap;
     if (!map)
       return;
-    const neighbors = [
-      map.getRoad(x + 1, y),
-      map.getRoad(x, y - 1),
-      map.getRoad(x - 1, y),
-      map.getRoad(x, y + 1)
-    ];
-    const alive = [];
-    for (let i = 0; i < 4; i++)
-      if (roadfn.getType(neighbors[i]))
-        alive.push(i);
-    if (alive.length === 0) {
-      map.setRoad(x, y, RoadType.ROAD);
-      return;
-    }
-    if (alive.length === 1) {
-      const dir = alive[0];
-      if (roadfn.getType(neighbors[dir]) != RoadType.ROAD) {
-        map.setRoad(x, y, RoadType.ROAD);
-        return;
-      }
-      let road = RoadType.ROAD;
-      const mdir = getDirectionDelta(dir);
-      const xp = x + mdir.x;
-      const yp = y + mdir.y;
-      {
-        const dr = getDirectionDelta(rotateDirectionToRight(dir));
-        const xr = xp + dr.x;
-        const yr = yp + dr.y;
-        roadfn.getType(map.getRoad(xr, yr));
-        const dl = getDirectionDelta(rotateDirectionToLeft(dir));
-        const xl = xp + dl.x;
-        const yl = yp + dl.y;
-        roadfn.getType(map.getRoad(xl, yl));
-      }
-      map.setRoad(x, y, road);
-      return;
-    }
-    if (alive.length === 2) {
-      map.setRoad(x, y, RoadType.ROAD);
-      return;
-    }
     map.setRoad(x, y, RoadType.ROAD);
+    roadfn.placeRoad(map, x, y);
   }
   test() {
     if (!window.DEBUG)
@@ -1886,7 +2017,7 @@ const _GameMap = class _GameMap {
       case RoadType.TARGET:
         return;
       case RoadType.VOID:
-        if (currentRoad & 1 << 3)
+        if (currentRoad & 1 << 4)
           return;
     }
     const idx = this.getIdx(x, y);
@@ -1990,7 +2121,7 @@ const _GameMap = class _GameMap {
         sy,
         dist: manhattan(sx, sy)
       };
-    }).sort((a, b2) => a.dist - b2.dist);
+    }).sort((a, b) => a.dist - b.dist);
     for (const c of candidates) {
       const road = this.getRoad(c.sx, c.sy);
       if (roadfn.getType(road) !== RoadType.ROAD || (road & 1 << 15) !== 0) {
@@ -2176,14 +2307,15 @@ class MapConstructor {
           symbol = 22;
         }
       }
+      const isSpawner = i.targets.length > 0;
       cmap.addTarget(t);
       cmap.setRoad(
         t.x,
         t.y,
-        RoadType.TARGET | i.color << 4 | symbol << 7
+        RoadType.TARGET | i.color << 4 | symbol << 7 | (isSpawner ? 1 << 12 : 0)
       );
     }
-    const voidRoad = 1 << 3;
+    const voidRoad = 1 << 4;
     const n = this.size - 1;
     for (let i = 0; i < n; i++) {
       cmap.setRoad(i, 0, voidRoad);
@@ -2271,7 +2403,7 @@ class LevelsState extends GameState {
   }
   exit() {
     if (window.DEBUG) {
-      return LEVELS[0];
+      return LEVELS[6];
     } else {
       const v = prompt(`Level? [1 to ${LEVELS.length - 1}]`);
       if (v !== null)
@@ -2282,75 +2414,28 @@ class LevelsState extends GameState {
     return null;
   }
 }
-function b(x, y, data = 8) {
-  return { x, y, data };
-}
-function rect(x, y, w, h, data = 8) {
-  const arr = [];
-  for (let i = x; i < x + w; i++) {
-    for (let j = y; j < y + h; j++) {
-      arr.push(b(i, j, data));
-    }
-  }
-  return arr;
-}
 const LEVELS = [
   // Debug
   new MapConstructor({
     size: 32,
-    roads: [
-      ...rect(6, 1, 2, 1, 1),
-      ...rect(8, 2, 1, 6, 1),
-      ...rect(8, 8, 5, 1, 1),
-      ...rect(1, 6, 12, 1, 1),
-      { x: 8, y: 1, data: 3 | 2 << 4 | 3 << 12 },
-      { x: 8, y: 5, data: 4 | 3 << 6 },
-      { x: 7, y: 6, data: 1365 }
-    ],
+    roads: [],
     targets: [
       {
         label: "r+",
         x: 6,
-        y: 1,
-        spawnCount: 50,
-        spawnDelay: 10,
-        color: CarColor.RED,
-        targets: ["rA"]
-      },
-      {
-        label: "rA",
-        x: 8,
-        y: 8,
-        spawnCount: 0,
+        y: 10,
+        spawnCount: 5e4,
         spawnDelay: 15,
         color: CarColor.RED,
         targets: ["r-"]
       },
       {
         label: "r-",
-        x: 13,
-        y: 8,
+        x: 24,
+        y: 10,
         spawnCount: 0,
         spawnDelay: 15,
         color: CarColor.RED,
-        targets: []
-      },
-      {
-        label: "y+",
-        x: 1,
-        y: 6,
-        spawnCount: 50,
-        spawnDelay: 30,
-        color: CarColor.YELLOW,
-        targets: ["y-"]
-      },
-      {
-        label: "y-",
-        x: 13,
-        y: 6,
-        spawnCount: 0,
-        spawnDelay: 1,
-        color: CarColor.YELLOW,
         targets: []
       }
     ]
@@ -2572,6 +2657,594 @@ const LEVELS = [
         y: 10,
         spawnCount: 0,
         spawnDelay: 30,
+        targets: []
+      }
+    ]
+  }),
+  // Level 4
+  new MapConstructor({
+    size: 32,
+    roads: [],
+    targets: [
+      // Red spawners
+      {
+        label: "r1",
+        x: 30,
+        y: 5,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["rP", "rQ", "rR", "rS"]
+      },
+      {
+        label: "r2",
+        x: 30,
+        y: 7,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["rP", "rQ", "rR", "rS"]
+      },
+      {
+        label: "r3",
+        x: 30,
+        y: 9,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["rP", "rQ", "rR", "rS"]
+      },
+      // Yellow spawners
+      {
+        label: "y1",
+        x: 5,
+        y: 1,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["yP", "yQ", "yR", "yS"]
+      },
+      {
+        label: "y2",
+        x: 7,
+        y: 1,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["yP", "yQ", "yR", "yS"]
+      },
+      {
+        label: "y3",
+        x: 9,
+        y: 1,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["yP", "yQ", "yR", "yS"]
+      },
+      // Green spawners
+      {
+        label: "g1",
+        x: 1,
+        y: 22,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["gP", "gQ", "gR", "gS"]
+      },
+      {
+        label: "g2",
+        x: 1,
+        y: 24,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["gP", "gQ", "gR", "gS"]
+      },
+      {
+        label: "g3",
+        x: 1,
+        y: 26,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["gP", "gQ", "gR", "gS"]
+      },
+      // Blue spawners
+      {
+        label: "b1",
+        x: 22,
+        y: 30,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["bP", "bQ", "bR", "bS"]
+      },
+      {
+        label: "b2",
+        x: 24,
+        y: 30,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["bP", "bQ", "bR", "bS"]
+      },
+      {
+        label: "b3",
+        x: 26,
+        y: 30,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: ["bP", "bQ", "bR", "bS"]
+      },
+      // S Receivers (bottom-right)
+      {
+        label: "rS",
+        x: 30,
+        y: 26,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "yS",
+        x: 30,
+        y: 25,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "gS",
+        x: 30,
+        y: 23,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "bS",
+        x: 30,
+        y: 22,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      // P Receivers (top-right)
+      {
+        label: "bP",
+        x: 22,
+        y: 1,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "gP",
+        x: 23,
+        y: 1,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "yP",
+        x: 25,
+        y: 1,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "rP",
+        x: 26,
+        y: 1,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      // Q Receivers (top-left)
+      {
+        label: "rQ",
+        x: 1,
+        y: 5,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "yQ",
+        x: 1,
+        y: 6,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "gQ",
+        x: 1,
+        y: 8,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "bQ",
+        x: 1,
+        y: 9,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      // R Receivers (bottom-left)
+      {
+        label: "rR",
+        x: 5,
+        y: 30,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "yR",
+        x: 6,
+        y: 30,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "gR",
+        x: 8,
+        y: 30,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      },
+      {
+        label: "bR",
+        x: 9,
+        y: 30,
+        spawnCount: 20,
+        spawnDelay: 40,
+        targets: []
+      }
+    ]
+  }),
+  // Level 5
+  new MapConstructor({
+    size: 32,
+    roads: [],
+    targets: [
+      {
+        label: "r1",
+        x: 18,
+        y: 30,
+        spawnCount: 90,
+        spawnDelay: 15,
+        targets: ["rA", "rC", "rA", "rE"]
+      },
+      {
+        label: "r2",
+        x: 21,
+        y: 30,
+        spawnCount: 90,
+        spawnDelay: 15,
+        targets: ["rB", "rD", "rB", "rF"]
+      },
+      {
+        label: "rC",
+        x: 1,
+        y: 13,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "rD",
+        x: 1,
+        y: 11,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "rE",
+        x: 30,
+        y: 11,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "rF",
+        x: 30,
+        y: 13,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "rA",
+        x: 18,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "rB",
+        x: 21,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "b1",
+        x: 13,
+        y: 1,
+        spawnCount: 90,
+        spawnDelay: 15,
+        targets: ["bA", "bC", "bA", "bE"]
+      },
+      {
+        label: "b2",
+        x: 10,
+        y: 1,
+        spawnCount: 90,
+        spawnDelay: 15,
+        targets: ["bB", "bD", "bB", "bF"]
+      },
+      {
+        label: "bC",
+        x: 30,
+        y: 18,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "bD",
+        x: 30,
+        y: 20,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "bE",
+        x: 1,
+        y: 20,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "bF",
+        x: 1,
+        y: 18,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "bA",
+        x: 13,
+        y: 30,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "bB",
+        x: 10,
+        y: 30,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      }
+    ]
+  }),
+  // Level 6
+  new MapConstructor({
+    size: 32,
+    roads: [],
+    targets: [
+      {
+        label: "p+",
+        x: 1,
+        y: 15,
+        spawnCount: 24,
+        spawnDelay: 30,
+        targets: ["pT"]
+      },
+      {
+        label: "pT",
+        x: 15,
+        y: 15,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: ["p-"]
+      },
+      {
+        label: "p-",
+        x: 30,
+        y: 15,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "r+",
+        x: 8,
+        y: 28,
+        spawnCount: 100,
+        spawnDelay: 7,
+        targets: ["rA", "rB", "rC", "rD", "rE"]
+      },
+      {
+        label: "rY",
+        x: 22,
+        y: 28,
+        spawnCount: 100,
+        spawnDelay: 7,
+        targets: ["rA", "rB", "rC", "rD", "rE"]
+      },
+      {
+        label: "rA",
+        x: 13,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "rB",
+        x: 14,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "rC",
+        x: 15,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "rD",
+        x: 16,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "rE",
+        x: 17,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      }
+    ]
+  }),
+  // Level 7
+  new MapConstructor({
+    size: 32,
+    roads: [],
+    targets: [
+      {
+        label: "p+",
+        x: 1,
+        y: 15,
+        spawnCount: 24,
+        spawnDelay: 30,
+        targets: ["pT"]
+      },
+      {
+        label: "pT",
+        x: 15,
+        y: 15,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: ["p-"]
+      },
+      {
+        label: "p-",
+        x: 30,
+        y: 15,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "b+",
+        x: 8,
+        y: 28,
+        spawnCount: 100,
+        spawnDelay: 7,
+        targets: ["bA", "bB", "bC", "bD", "bE"]
+      },
+      {
+        label: "g+",
+        x: 22,
+        y: 28,
+        spawnCount: 100,
+        spawnDelay: 7,
+        targets: ["gA", "gB", "gC", "gD", "gE"]
+      },
+      {
+        label: "bA",
+        x: 26,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "bB",
+        x: 27,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "bC",
+        x: 28,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "bD",
+        x: 29,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "bE",
+        x: 30,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "gA",
+        x: 1,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "gB",
+        x: 2,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "gC",
+        x: 3,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "gD",
+        x: 4,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
+        targets: []
+      },
+      {
+        label: "gE",
+        x: 5,
+        y: 1,
+        spawnCount: 0,
+        spawnDelay: 5,
         targets: []
       }
     ]
